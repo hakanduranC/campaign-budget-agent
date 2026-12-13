@@ -55,6 +55,8 @@ The four reviews involved creative requirements the media could not establish, s
 
 The 500 requests have no published answer key. The first comparison with the second solver found eight disagreements. A ninth surfaced during revisions. For example, one check searched only the image for a theme stated in the ad copy. The fix evaluates copy, button text and media together. The final agreement on those nine cases reflects that feedback and cannot be treated as independent validation.
 
+The second solver checked the money allocated to each placement and the unspent balance. It did not grade the written recommendations. A separate visual review examined 121 checks where the first model rejected the creative as delivered. The second model agreed on 89, disagreed on 9 and gave no opinion on 23. Those discrepancies remain open and are separate from the four evaluator flags.
+
 ## Run the challenge locally
 
 Use Git and FFmpeg (including `ffprobe`) for the full test suite. The fetch script downloads the original public inputs at a pinned Git revision and leaves an existing dataset untouched.
