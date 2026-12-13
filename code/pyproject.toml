@@ -1,0 +1,48 @@
+[project]
+name = "campaign-budget-agent"
+version = "0.1.0"
+description = "HackerRank Orchestrate December 2026: campaign budget agent and independent evaluator"
+requires-python = "==3.12.*"
+dependencies = [
+    "anthropic>=0.80",
+    "pillow>=13.0.0",
+    "pydantic>=2.7,<3",
+    "pyyaml>=6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "import-linter>=2",
+    "claude-agent-sdk>=0.1",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.importlinter]
+root_packages = ["agent", "evaluator", "runtime", "contracts"]
+
+[[tool.importlinter.contracts]]
+name = "The evaluator never imports agent business logic"
+type = "forbidden"
+source_modules = ["evaluator"]
+forbidden_modules = ["agent"]
+
+[[tool.importlinter.contracts]]
+name = "Shared runtime and contracts hold no agent or evaluator logic"
+type = "forbidden"
+source_modules = ["runtime", "contracts"]
+forbidden_modules = ["agent", "evaluator"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agent", "evaluator", "runtime", "contracts"]

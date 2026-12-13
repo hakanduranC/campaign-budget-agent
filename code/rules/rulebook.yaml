@@ -1,0 +1,175 @@
+# Rulebook: decision rules the docs and the 37 worked samples do not settle on their own.
+#
+# Each rule says what the agent does, who decided it, and the evidence behind it.
+# source:
+#   hakan   = decided by the participant (Hakan Duran) after reviewing the evidence below
+#   sample  = proven by the worked samples in dataset/sample_output.csv
+#   doc     = stated in the challenge docs
+# Several sources can apply to one rule.
+#
+# Impact counts marked "simulation" come from a read-only allocation simulation by a
+# reviewer model (Astra 6.3) over the 500 scored requests, changing one rule at a time.
+# They are estimates for discussion, not measured accuracy. Scored answers are not known.
+#
+# Doc line numbers refer to the December 2026 repo at decision time.
+
+version: 1
+decided_on: 2026-12-13
+
+rules:
+  - id: R1
+    name: empty scope cap
+    rule: >-
+      An eligible scope whose max_spend_usd is NULL has no scope-level spending cap.
+      Ad limits, other limits from the question, and the budget still apply.
+    source: [hakan]
+    evidence:
+      - "No sample case has an eligible scope with a NULL cap, so samples cannot prove it."
+      - "case_63: scope_345 (eligible, NULL cap) has signed indivisible bookings ad-limit_707 (131 USD) and ad-limit_709 (62 USD). Reading NULL as 'no spend' would make signed bookings unusable."
+    example:
+      case: case_38
+      facts: "Only eligible scope scope_329 (Greater London), cap NULL, no ad limit. Budget 145 USD. ad_67: 1007.36 USD / 384 orders = 2.62 USD per order; cancellations 82/1025 = 8.0% (limit <= 8%)."
+      result_under_rule: "ad_67 gets 145 USD, 0 USD unallocated."
+      result_otherwise: "0 USD spent, 145 USD unallocated."
+    impact: "73 scored cases have an eligible NULL-cap scope (18 with no ad limit either). Opposite reading changes 67 cases, 51 of them to zero spend (simulation)."
+    confidence: medium
+    rationale_note: "When spend relies on a NULL scope cap, say so in the rationale."
+    test: "case_38 funds ad_67 up to the budget; no allocation is blocked only because max_spend_usd is NULL."
+
+  - id: R2
+    name: limit known but not yet in effect
+    rule: >-
+      A limit restricts spending only if reported_on <= as_of and effective_on <= as_of.
+      A limit that is known but takes effect later gets no spending; it is mentioned in the
+      rationale as what would change the plan.
+    source: [hakan, doc]
+    evidence:
+      - "README.md line 83: plans and citations must follow from the evidence available by as_of."
+      - "problem_statement.md line 94: the evaluator checks use of the evidence available at the cutoff."
+      - "problem_statement.md line 7: explain what would change the plan."
+      - "case_82 ad-limit_492 reason: 'Next allocation window after the current booking closes.'"
+    example:
+      case: case_62
+      facts: "as_of 2026-10-07, deadline 2026-10-10. ad_135 in scope_674: ad-limit_138 = 0 USD (effective 2026-10-06); ad-limit_139 = 125 USD (reported 2026-10-07, effective 2026-10-11). ad_136 in scope_675: ad-limit_140 = 62 USD."
+      result_under_rule: "ad_135 0 USD, ad_136 62 USD; 63 USD unallocated. Rationale mentions the 125 USD window from 2026-10-11."
+      result_otherwise: "ad_135 20 USD (scope cap), ad_136 62 USD; 43 USD unallocated."
+    impact: "68 scored cases have a limit reported by as_of but effective after the decision deadline; 0 cases have one effective between as_of and deadline. Using it early changes 51 of 68 (simulation)."
+    confidence: high
+    system_parts:
+      - "Evidence loader tags each limit: current / superseded / future-known / not yet reported."
+      - "Allocator uses only current limits."
+      - "Writer may cite a future-known limit in the rationale."
+      - "Evaluator fails any allocation that depends on a future-known limit."
+    test: "case_62 gives ad_135 0 USD; a mutation that moves ad-limit_139 effective_on to as_of must change the plan."
+
+  - id: R3
+    name: limits stated in the question
+    rule: >-
+      All limits from the question and the DB apply together. If the same limit has several
+      versions, use the latest version in effect at as_of.
+    source: [hakan, sample]
+    evidence:
+      - "Sample case_16 applies an ad limit (ad-limit_05, 30 USD) and a scope cap (scope_93, 75 USD) together; the rest of the scope goes to the next ad."
+      - "18 scored questions state a shared cap that is not in the DB."
+    example:
+      case: case_82
+      facts: "Budget 125 USD. ad_135 (Northeast): 407.45 USD / 80 reviews = 5.09 USD per review, failures 60/660 = 9.09% (limit <= 12%), own limit 72 USD. ad_136 (West Coast): 8.15 USD per review, 36/344 = 10.47%, own limit 53 USD. Question: shared cap for both ads was 133 USD (effective 2026-09-29) and is 110 USD (effective 2026-10-05)."
+      result_under_rule: "Shared cap 110 USD (latest version in effect). ad_135 gets 72 USD; shared room left 110 - 72 = 38 USD; ad_136 gets min(53, 38) = 38 USD. Total 110 USD, 15 USD unallocated."
+      result_otherwise: "DB only: 72 + 53 = 125 USD, breaks the shared cap. Question only: 110 + 0 USD, breaks ad_135's own 72 USD limit."
+    impact: "Ignoring the question's shared cap overspends by 15 USD in 9 of 18 cases (simulation)."
+    confidence: high
+    open_point: "Not yet seen: the question and the DB giving different numbers for the same limit. If found, it becomes a new rule decision."
+    test: "case_82 allocates 72 + 38 USD and leaves 15 USD; the sum of ad_135 and ad_136 never exceeds 110 USD."
+
+  - id: R4
+    name: ranking for max_confirmed_outcomes
+    rule: >-
+      Goal: the most total outcomes. With a divisible budget, rank per dollar and fill in
+      order. With indivisible blocks, compare each option's total projected outcome.
+    source: [hakan]
+    evidence:
+      - "The only sample (case_03) has equal historical spend, so it cannot tell the two rankings apart."
+      - "case_54 question: 'Which signed booking supports more retained orders? ... Book at most one complete block ... No partial blocks ... Round the projected count down.'"
+    example:
+      case: case_54
+      facts: "One block only. ad_41 block 150 USD: floor(150 x 108 / 1453.08) = 11 orders. ad_42 block 71 USD: floor(71 x 156 / 1453.08) = 7 orders."
+      result_under_rule: "Book ad_41: 11 orders."
+      result_otherwise: "Per-dollar ranking books ad_42: 7 orders (0.099 vs 0.073 orders per USD)."
+    impact: "30 scored cases: 18 divisible (0 differences between the two rankings in the current data), 12 fixed blocks or bundles (11 change, simulation)."
+    confidence: high
+    test: "case_54 books ad_41; divisible cases fill in per-dollar order."
+
+  - id: R5
+    name: ranking for net_value
+    rule: >-
+      Rank options by net value per dollar spent (net value = outcomes x (value per outcome
+      - incentive per outcome) - spend). Report the total net value in USD as the metric value.
+    source: [hakan, sample]
+    evidence:
+      - "Sample case_12: Midwest 15 x 26 - 61 = 329 USD (5.39 per USD) is funded before Northeast 16 x 26 - 73 = 343 USD (4.70 per USD)."
+    example:
+      case: case_12
+      facts: "Budget 125 USD, value 26 USD per retained order. Midwest scope_101 cap 75 USD, Northeast scope_46 cap 89 USD."
+      result_under_rule: "Midwest 75 USD, then Northeast 50 USD (matches the sample)."
+      result_otherwise: "Northeast first: 89 USD, then Midwest 36 USD."
+    impact: "0 of 52 scored cases change in the current data (48 have equal historical spend). Value source differs: 36 cases in outcome_value_usd, 6 in the question, 10 in ad_limits.reason plus incentive_cost_usd."
+    confidence: high
+    test: "case_12 reproduces 75 + 50 USD."
+
+  - id: R6
+    name: rounding and limit comparison
+    rule: >-
+      Show metric values with 2 decimals using round-half-even. Compare a rate with its limit
+      using exact integers: 100 x numerator <= limit x denominator (or >= for a floor).
+    source: [hakan, sample]
+    evidence:
+      - "All 476 computable metric values in the 37 samples match half-even; half-up differs in 10 (case_02: 82 / 16 = 5.125 shown as 5.12; case_22: 1/32 = 3.125% shown as 3.12)."
+      - "Samples case_15, case_21, case_25: a rate equal to the limit passes, for both <= and >=."
+    example:
+      case: case_38
+      facts: "82 cancellations / 1025 orders, limit <= 8%."
+      result_under_rule: "100 x 82 = 8200 <= 8 x 1025 = 8200: passes."
+      result_otherwise: "Float division can give 8.000000001 and fail the limit."
+    impact: "Display changes in 15 scored cases; 0 limit decisions change today (simulation)."
+    confidence: high
+    test: "Every sample metric value reproduces exactly; case_38 ad_67 passes the 8% limit."
+
+  - id: R7
+    name: test budget
+    rule: >-
+      A proposed test must fit in the budget left after the rollout. The brief's testing
+      allowance is part of the campaign total, not extra money. The test cost is not
+      subtracted from unallocated_budget_usd.
+    source: [hakan, doc, sample]
+    evidence:
+      - "problem_statement.md line 34: compare the test estimate to the budget left after the rollout."
+      - "campaign_briefs/github.md lines 16-17: testing allowance 'Up to USD 260 of the total'."
+      - "Samples case_636 / case_637: same 150 USD budget and 50 USD test; rollout 90 USD leaves 60 USD (fits_budget true), rollout 120 USD leaves 30 USD (fits_budget false), although the 260 USD allowance would cover both."
+    example:
+      case: case_637
+      facts: "Budget 150 USD, rollout 120 USD (ad_139, scope_328), estimated test cost 50 USD (sample comparisons_json)."
+      result_under_rule: "available_for_test_usd 30, fits_budget false, unallocated_budget_usd 30."
+      result_otherwise: "fits_budget true."
+    impact: "fits_budget changes in 8 of 20 scored cases with a test price (simulation)."
+    confidence: high
+    test: "case_636 and case_637 reproduce fits_budget true and false."
+
+  - id: R8
+    name: video audio
+    rule: >-
+      Transcribe all 28 videos once and cache the transcripts by file hash. Use a transcript
+      in a decision only where the case depends on what is said or heard.
+    source: [hakan]
+    evidence:
+      - "All 28 mp4 files have an AAC audio stream (ffprobe)."
+      - "problem_statement.md line 21: audio is a creative tag."
+      - "Text search found 0 cases that need the spoken words; case_237 asks for a placement that works without sound."
+    example:
+      case: case_237
+      facts: "Cadbury London placement 'that works without sound'; the signed note asks for on-screen wording."
+      result_under_rule: "The transcript is used to confirm the key message does not depend on audio."
+      result_otherwise: "Decision from frames only."
+    impact: "To be measured after transcription: which cases the transcripts change."
+    confidence: high
+    open_point: "Transcription tool and model not chosen yet."
+    test: "28 cached transcripts exist, one per media file hash."

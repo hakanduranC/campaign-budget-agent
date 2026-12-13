@@ -1,0 +1,41 @@
+# Project assumptions used in development. These document implementation defaults.
+# The loader checks their status. Changing the text here does not change the engine.
+candidates:
+  - {id: P3, name: qualifying outcome filter (R9 candidate), status: unapproved,
+     default: "stage = outcome and event = success_event, for the rollout primary metric only"}
+  - {id: P4, name: proposed test isolation (R10 candidate), status: unapproved,
+     default: "one varied element, held_fixed covers the catalog fields, signed clearance kept"}
+  - {id: P5, name: settled zero outcome, status: unapproved,
+     default: "ratio metric: status unavailable, value null, qualifying_outcomes 0"}
+  - {id: P6, name: pending metric with known bounds, status: unapproved,
+     default: "status pending, value null, bounds in extra fields, separate authorization"}
+  - {id: P7, name: conditional pooling of multi-delivery arms, status: unapproved,
+     default: "classes verified / assumption_dependent / invalid; pool unless contradicted"}
+  - {id: P8, name: source precedence, status: unapproved,
+     default: "versions of one limit: latest in effect; different limits: all apply"}
+  - {id: P9, name: approved market room, status: unapproved,
+     default: "fund each approved market up to its cap when the option passes every gate"}
+  - {id: P10, name: no feasible test slot, status: unapproved,
+     default: "report the sample-feasible slot with fits_deadline false and explain"}
+  - {id: P11, name: preferred option undecided, status: unapproved,
+     default: "fund the next fully valid option; no purchase when the request says so"}
+  - {id: P12, name: future creative clearance, status: unapproved,
+     default: "rollout clearance is kept; a proposed change states that it needs approval"}
+  - {id: P13, name: model outputs in traces, status: unapproved,
+     default: "typed model outputs in traces; no cache directory in code.zip"}
+  - {id: P14, name: plan-level limit reporting, status: unapproved,
+     default: "placement rows report their own value; the plan check is reported once"}
+  - {id: P15, name: exact tie, status: unapproved,
+     default: "deterministic order by scope number then ad number, flagged in the trace"}
+  - {id: P16, name: metric when pooling is invalid, status: unapproved,
+     default: "arm metric unavailable; one delivery never stands in for the arm"}
+  - {id: P17, name: text gate acceptance, status: unapproved,
+     default: "accept a gate verdict only with a quoted span or a located visual detail"}
+  - {id: P18, name: non-positive projected net value, status: unapproved,
+     default: "do not fund for the net_value objective"}
+  - {id: P19, name: counting unit precedence, status: unapproved,
+     default: "question text, then signed record, then brief"}
+  - {id: P20, name: unverifiable creative requirement, status: unapproved,
+     default: "only an observed failure blocks an ad; a requirement the media cannot show is noted for review"}
+  - {id: P21, name: reading a creative requirement, status: unapproved,
+     default: "read in substance, as a media buyer would: the creative is copy, CTA and media together; fail only when it presents something else or what the requirement excludes"}

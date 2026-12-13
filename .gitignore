@@ -1,0 +1,32 @@
+# Private settings and local data
+.env
+.env.*
+!.env.example
+/dataset
+/.challenge
+/notes/
+*.sqlite*
+*.csv
+*.zip
+log.txt
+*.jsonl
+/agent-trace/
+/submission-stage/
+/code/traces/
+/code/derived/
+/code/evaluation/*.md
+/code/evaluation/*.json
+
+# Python environments, build products and caches
+*.py[cod]
+__pycache__/
+.venv/
+.cache/
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+*.egg-info/
+build/
+dist/
+.coverage
+/.challenge-*/
